@@ -1,0 +1,8 @@
+# Archivos temporales / entorno
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.venv/
+node_modules/
+__pycache__/

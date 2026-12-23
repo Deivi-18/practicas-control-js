@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Simulador de las Prácticas de Control: PD con modulación de pulsos, On/Off de temperatura y PID de motor de inducción monofásico.">
+  <title>Prácticas de Control · Simulador</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">PC</div>
+        <div>
+          <h1>Prácticas de Control <span>· Simulador</span></h1>
+          <p>PD con modulación de pulsos · On/Off de temperatura · PID de motor</p>
+        </div>
+      </div>
+      <div class="top-controls">
+        <span class="run-state" id="runIndicator"><i></i><span id="runIndicatorText">EN EJECUCIÓN</span></span>
+        <button class="btn primary" id="btnRun" type="button">Pausar</button>
+        <button class="btn" id="btnReset" type="button">Reiniciar</button>
+        <label class="speed-control" for="speed">
+          Velocidad
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="2" selected>2×</option>
+            <option value="5">5×</option>
+            <option value="10">10×</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Proyectos">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-project="pd">
+        <span class="tab-num">01</span>
+        <span><b>PD · Luz LED</b><small>Modulación de pulsos</small></span>
+      </button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-project="onoff">
+        <span class="tab-num">02</span>
+        <span><b>On/Off · Temperatura</b><small>Histéresis + inercia térmica</small></span>
+      </button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-project="pid">
+        <span class="tab-num">03</span>
+        <span><b>PID · Motor de inducción</b><small>Control por frecuencia</small></span>
+      </button>
+    </nav>
+
+    <main>
+      <!-- ============================ PROYECTO 1: PD ============================ -->
+      <section class="project active" id="project-pd" data-project="pd" role="tabpanel">
+        <div class="workspace">
+          <aside class="side">
+            <div class="card hardware">
+              <div class="card-head">
+                <span>Planta y hardware</span>
+                <span class="pill">LED · LDR · Pantalla</span>
+              </div>
+              <div class="stage">
+                <div class="led-socket"><div class="led led-red" id="pd-led"></div></div>
+                <div class="stage-copy">
+                  <strong id="pd-led-label">LED APAGADO</strong>
+                  <span>Onda cuadrada de 5 Hz generada por el control PD y aplicada al LED.</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <label class="field-label" for="pd-ldr">
+                Luz ambiente del LDR <output id="pd-ldr-val">50 %</output>
+              </label>
+              <input class="range" id="pd-ldr" type="range" min="0" max="100" step="1" value="50">
+              <p class="hint">Ajusta la luz ambiente del fotoresistor. El LDR aporta entre 0 y 20 % de luz ambiente.</p>
+              <div class="meter-row"><span>LDR → luz ambiente</span><b id="pd-ambient">10.0 %</b></div>
+              <div class="meter"><div class="meter-fill yellow-fill" id="pd-ambient-bar"></div></div>
+              <div class="meter-row"><span>Aporte del LED</span><b id="pd-ledpct">40.0 %</b></div>
+              <div class="meter"><div class="meter-fill red-fill" id="pd-led-bar"></div></div>
+            </div>
+
+            <div class="stats">
+              <div class="stat"><span>Luz detectada</span><b id="pd-light">--</b></div>
+              <div class="stat"><span>Error (SP − luz)</span><b id="pd-error">--</b></div>
+              <div class="stat"><span>Pulso ALTO</span><b id="pd-high">--</b></div>
+              <div class="stat"><span>Pulso BAJO</span><b id="pd-low">--</b></div>
+              <div class="stat"><span>Ciclo de trabajo</span><b id="pd-duty">--</b></div>
+              <div class="stat"><span>Perturbación</span><b id="pd-dist">--</b></div>
+            </div>
+          </aside>
+
+          <div class="main-col">
+            <div class="card lcd-card">
+              <div class="card-head">
+                <span>LCD1602 · 16×2</span>
+                <span class="pill green">Pantalla virtual</span>
+              </div>
+              <div class="lcd-bezel">
+                <div class="lcd-screen">
+                  <div class="lcd-line" id="pd-lcd0">                </div>
+                  <div class="lcd-line" id="pd-lcd1">                </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-head">
+                <span>Luz detectada vs SetPoint</span>
+                <div class="legend">
+                  <span><i class="dot yellow"></i>Luz detectada</span>
+                  <span><i class="dash yellow"></i>SetPoint 60 %</span>
+                </div>
+              </div>
+              <canvas id="pd-chart" class="chart" aria-label="Gráfica de luz detectada"></canvas>
+            </div>
+
+            <div class="card serial-card">
+              <div class="card-head">
+                <span>Monitor Serial · 115200 baud</span>
+                <button class="mini-btn" type="button" data-clear="pd">Limpiar</button>
+              </div>
+              <div class="serial" id="pd-serial" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================= PROYECTO 2: ON/OFF ========================== -->
+      <section class="project" id="project-onoff" data-project="onoff" role="tabpanel">
+        <div class="workspace">
+          <aside class="side">
+            <div class="card hardware">
+              <div class="card-head">
+                <span>Planta y hardware</span>
+                <span class="pill">LED calentador · Pantalla</span>
+              </div>
+              <div class="stage">
+                <div class="led-socket"><div class="led led-heater" id="onoff-led"></div></div>
+                <div class="stage-copy">
+                  <strong id="onoff-led-label">CALENTADOR APAGADO</strong>
+                  <span>El LED rojo representa el calentador (encendido / apagado).</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="meter-row"><span>Escala de temperatura</span><b id="onoff-range-inline">35 – 85 °C</b></div>
+              <div class="gauge" aria-hidden="true">
+                <div class="gauge-band"></div>
+                <div class="gauge-tick" style="left: 30%"><span>50</span></div>
+                <div class="gauge-tick" style="left: 70%"><span>70</span></div>
+                <div class="gauge-marker" id="onoff-marker"></div>
+              </div>
+              <div class="gauge-labels"><span>35 °C</span><span>Rango de control: 50 – 70 °C</span><span>85 °C</span></div>
+              <p class="hint">Temperatura inicial: 55 °C, calentador apagado. La inercia térmica mantiene la tendencia durante 3 s después de cada cambio de estado.</p>
+            </div>
+
+            <div class="stats">
+              <div class="stat"><span>Temperatura</span><b id="onoff-temp">--</b></div>
+              <div class="stat"><span>Calentador</span><b id="onoff-heater">--</b></div>
+              <div class="stat"><span>Tendencia</span><b id="onoff-trend">--</b></div>
+              <div class="stat"><span>Inercia térmica</span><b id="onoff-inertia">--</b></div>
+              <div class="stat"><span>Rango configurado</span><b id="onoff-range">--</b></div>
+              <div class="stat"><span>Velocidad de cambio</span><b id="onoff-rate">--</b></div>
+            </div>
+          </aside>
+
+          <div class="main-col">
+            <div class="card lcd-card">
+              <div class="card-head">
+                <span>LCD1602 · 16×2</span>
+                <span class="pill green">Pantalla virtual</span>
+              </div>
+              <div class="lcd-bezel">
+                <div class="lcd-screen">
+                  <div class="lcd-line" id="onoff-lcd0">                </div>
+                  <div class="lcd-line" id="onoff-lcd1">                </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-head">
+                <span>Temperatura vs rango de control</span>
+                <div class="legend">
+                  <span><i class="dot orange"></i>Temperatura</span>
+                  <span><i class="dash red"></i>Límites 50 / 70 °C</span>
+                  <span><i class="band green"></i>Rango permitido</span>
+                </div>
+              </div>
+              <canvas id="onoff-chart" class="chart" aria-label="Gráfica de temperatura"></canvas>
+            </div>
+
+            <div class="card serial-card">
+              <div class="card-head">
+                <span>Monitor Serial · 115200 baud</span>
+                <button class="mini-btn" type="button" data-clear="onoff">Limpiar</button>
+              </div>
+              <div class="serial" id="onoff-serial" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================== PROYECTO 3: PID =========================== -->
+      <section class="project" id="project-pid" data-project="pid" role="tabpanel">
+        <div class="workspace">
+          <aside class="side">
+            <div class="card hardware">
+              <div class="card-head">
+                <span>Motor de inducción monofásico</span>
+                <span class="pill">Simulado en software</span>
+              </div>
+              <div class="stage">
+                <div class="motor" id="pid-motor">
+                  <div class="motor-ring"></div>
+                  <div class="rotor" id="pid-rotor"><span></span><span></span></div>
+                  <div class="motor-hub"></div>
+                </div>
+                <div class="stage-copy">
+                  <strong id="pid-motor-label">-- RPM</strong>
+                  <span>4 polos · deslizamiento 4 % · 28.8 RPM/Hz · inercia τ = 0.8 s</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="meter-row"><span>Frecuencia del variador (0 – 60 Hz)</span><b id="pid-freq-bar-val">--</b></div>
+              <div class="meter"><div class="meter-fill cyan-fill" id="pid-freq-bar"></div></div>
+              <p class="hint">El PID controla la velocidad variando la <b>frecuencia</b>, no la amplitud. La perturbación aleatoria se suma a los RPM sin modificar la frecuencia.</p>
+            </div>
+
+            <div class="stats">
+              <div class="stat"><span>RPM actuales (motor)</span><b id="pid-rpm">--</b></div>
+              <div class="stat"><span>RPM leídos (sensor)</span><b id="pid-rpm-read">--</b></div>
+              <div class="stat"><span>Frecuencia de salida</span><b id="pid-freq">--</b></div>
+              <div class="stat"><span>Error (SP − RPM)</span><b id="pid-error">--</b></div>
+              <div class="stat"><span>Perturbación aplicada</span><b id="pid-dist">--</b></div>
+              <div class="stat"><span>Último evento</span><b id="pid-event" data-kind="INICIO">--</b></div>
+            </div>
+          </aside>
+
+          <div class="main-col">
+            <div class="card lcd-card">
+              <div class="card-head">
+                <span>LCD1602 · 16×2</span>
+                <span class="pill green">Pantalla virtual</span>
+              </div>
+              <div class="lcd-bezel">
+                <div class="lcd-screen">
+                  <div class="lcd-line" id="pid-lcd0">                </div>
+                  <div class="lcd-line" id="pid-lcd1">                </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-head">
+                <span>Velocidad del motor vs SetPoint</span>
+                <div class="legend">
+                  <span><i class="dot cyan"></i>RPM actuales</span>
+                  <span><i class="dash yellow"></i>SetPoint 1200 RPM</span>
+                </div>
+              </div>
+              <canvas id="pid-chart" class="chart" aria-label="Gráfica de velocidad RPM"></canvas>
+            </div>
+
+            <div class="card serial-card">
+              <div class="card-head">
+                <span>Monitor Serial · 115200 baud</span>
+                <button class="mini-btn" type="button" data-clear="pid">Limpiar</button>
+              </div>
+              <div class="serial" id="pid-serial" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Jose David Lopez Avila · C.C. 30.901.291 · Ingeniería en Telecomunicaciones</span>
+      <span>Simulador de control · PD · On/Off · PID</span>
+    </footer>
+  </div>
+
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

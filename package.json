@@ -1,0 +1,18 @@
+{
+  "name": "practicas-control-js",
+  "version": "1.0.0",
+  "description": "Simulador de las Prácticas de Control: PD con modulación de pulsos, On/Off de temperatura y PID de motor de inducción monofásico.",
+  "author": "Jose David Lopez Avila - C.C. 30.901.291",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Deivi-18/practicas-control-js.git"
+  },
+  "main": "sim.js",
+  "scripts": {
+    "start": "node cli.js all --seconds 40",
+    "cli": "node cli.js",
+    "test": "node --test tests/sim.test.js"
+  }
+}

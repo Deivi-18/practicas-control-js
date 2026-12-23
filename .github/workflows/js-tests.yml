@@ -1,0 +1,26 @@
+name: Pruebas del simulador
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Pruebas automatizadas (Node.js)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Ejecutar pruebas automatizadas
+        run: node --test tests/sim.test.js
+
+      - name: Prueba rápida del CLI
+        run: node cli.js all --seconds 5 --seed 42 > /dev/null
